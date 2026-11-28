@@ -1,0 +1,22 @@
+# Competition data (2.7 GB, CC BY-NC-SA) — never commit
+train/
+test/
+*.zip
+train.csv
+sample_submission.csv
+
+# Outputs
+*.pt
+*.pth
+checkpoints/
+submissions/*.csv
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+
+# Editor / local
+.idea/
+.vscode/
+.claude/
