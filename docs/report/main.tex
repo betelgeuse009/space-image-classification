@@ -1,0 +1,164 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{an2dl}
+
+% Team data: 4 members.
+\teamname{Team Name}
+\member{Name1 Surname1}{Student ID 1}{kaggle1}
+\member{Name2 Surname2}{Student ID 2}{kaggle2}
+\member{Name3 Surname3}{Student ID 3}{kaggle3}
+\member{Name4 Surname4}{Student ID 4}{kaggle4}
+
+\begin{document}
+
+\maketitle
+
+% =========================================================
+\section{Dataset Description}
+\label{sec:dataset}
+% =========================================================
+The task is to classify $256\times256$ RGB telescope images into 10 galaxy
+morphology classes, scored with weighted F1. There are 4,328 labelled training
+images and 14,736 unlabelled test images. The classes are imbalanced, from 83
+images (class 4) to 744 (class 2). The organisers warn that training and test
+images differ and that some training labels are wrong.
+
+% =========================================================
+\section{Pre-processing}
+\label{sec:preprocessing}
+% =========================================================
+\textbf{Stickers.} 341 training images (7\%, a third of class 4) show a cartoon
+alien over the galaxy. We detect them by their share of pale beige pixels
+($\geq 0.085$) and remove them. The 28 test images above the threshold are
+bright galaxies, so test contains no stickers.
+
+\textbf{Grainy images.} We measure grain as the standard deviation of an image
+minus its blurred copy. The training distribution is bimodal, so we threshold
+at 10. Grainy images also have a raised grey background (median border
+brightness 73 vs.\ 33). They make up 34--44\% of classes 2, 3, 5 and 6, none of
+classes 0, 4, 7, 8 and 9, and 1\% of test. This is a shortcut the network can
+learn; E03--E04 measure its effect.
+
+All images are resized to $224\times224$ and normalised with ImageNet
+statistics.
+
+% =========================================================
+\section{Experiments Log}
+\label{sec:log}
+% =========================================================
+\guide{TODO: final submission, once chosen.} From E03 on, all experiments share
+the settings below and change one setting at a time.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    \textbf{Item} & \textbf{Setting} \\
+    \midrule
+    Data split        & 5-fold stratified; grainy images only ever in training. Fold 0 unless stated \\
+    Metric            & weighted F1, last epoch, 8-view test-time augmentation (4 rotations $\times$ 2 flips) \\
+    Repetitions       & single runs; five runs of the E01 pipeline with different seeds and splits spread over 0.016 on the public leaderboard \\
+    Training defaults & ResNet-50~\cite{he2016deep}, ImageNet weights, whole network trained; AdamW, learning rate $10^{-4}$ backbone / $10^{-3}$ head, 1 warm-up epoch, cosine decay, 20 epochs, weight decay 0.05, label smoothing 0.1; flips, rotations, $\pm$10\% zoom, brightness, contrast, per-channel tint, darkening, blur \\
+    Compute           & one RTX 3070 laptop GPU, about 4 minutes per fold \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+% ---------------------------------------------------------
+\subsection{E01: Baseline}
+\label{exp:e01}
+% ---------------------------------------------------------
+ResNet-50 at $255\times255$, one learning rate of $3\cdot10^{-4}$ for all
+layers (OneCycle, 30 epochs), class weights $\sqrt{1/n_c}$, Gaussian noise on
+60\% of training images, and the epoch with the best validation F1 kept. The
+validation set is a random seventh of the data. Validation exceeds the public
+score by 0.08--0.13, and two runs of the same code were ranked in opposite order
+by validation and by the leaderboard.
+
+\begin{results}
+    E01, local                    & 0.837 $\pm$ -- & 0.754 \\
+    E01, same code on Kaggle GPU  & 0.873 $\pm$ -- & 0.744 \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{E02: Test-like validation}
+\label{exp:e02}
+% ---------------------------------------------------------
+To make validation resemble test, we trained a gradient-boosted classifier to
+tell training images from test images using 7 image statistics (AUC 0.884).
+We then used the 15\% of each class it found most test-like as validation.
+A classifier trained to separate this validation set from test scored AUC 0.696,
+against 0.812 for the random split. The gap to the leaderboard did not shrink,
+so choosing test-like validation images did not fix validation.
+
+\begin{results}
+    E01 split, test-like validation & 0.833 $\pm$ -- & 0.738 \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{E03: Rebuilt pipeline}
+\label{exp:e03}
+% ---------------------------------------------------------
+We rebuilt the pipeline with the shared settings above. Compared with E01:
+grainy images are removed, class weights restore the original class shares
+instead of boosting rare classes (weighted F1 barely counts them), input size is
+224, the backbone learning rate is lower than the head's, the last epoch is
+kept, noise augmentation is replaced by tint and darkening, and test-time
+augmentation uses 8 views. The public score improves by 0.04 and validation is
+now within 0.013 of the leaderboard.
+
+\begin{results}
+    E03, grainy images removed & 0.807 $\pm$ -- & 0.794 \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{E04: Ablations}
+\label{exp:e04}
+% ---------------------------------------------------------
+E03 changed many settings at once, so we undo them one at a time. Keeping the
+grainy images scores slightly higher: the shortcut is real (class 6 is
+predicted 34\% less often than its training share), but the 1,221 extra images
+compensate. ImageNet V1 instead of V2 weights makes no measurable difference.
+Raising the backbone learning rate to $3\cdot10^{-4}$ (with V1 weights) raises
+validation but lowers the public score, and the gap doubles. This matches
+reports that aggressive fine-tuning distorts pretrained features and hurts most
+under distribution shift~\cite{kumar2022finetuning}.
+
+\begin{results}
+    E03 + grainy images kept (reference)      & 0.824 $\pm$ -- & 0.802 \\
+    reference, ImageNet V1 weights            & 0.824 $\pm$ -- & 0.798 \\
+    V1 + backbone LR $3\cdot10^{-4}$          & 0.840 $\pm$ -- & 0.788 \\
+\end{results}
+
+\guide{TODO: further experiments: backbone LR $3\cdot10^{-5}$, ConvNeXt-Tiny,
+5-fold ensemble.}
+
+\textbf{Summary.} Most of the gain from E01 to E03 came from how the network is
+trained, not from cleaning the data: removing grainy images and changing the
+pretrained weights moved the public score by less than the 0.016 seed spread.
+After E03, validation and leaderboard agree to within 0.01--0.05. Simple image
+statistics flag 13\% of test images as dark and 2\% as tinted. Tinted images
+are pushed towards classes 1 and 2, but the skew in predicted classes also
+appears on normal images, so corruptions explain only a small part of the
+remaining error. Limitations: single runs, so differences below about 0.015
+are not conclusive.
+
+\mainbodyend % Marks the end of the page-limited main body. Do not remove.
+
+% =========================================================
+\bibliographystyle{abbrv}
+\bibliography{references}
+
+% =========================================================
+% APPENDIX (not counted in the page limit)
+% =========================================================
+\clearpage
+\appendix
+
+\section{Team Contributions (mandatory)}
+\guide{TODO: one line per member, listing experiments and other activities.}
+
+\section{Use of AI and External Tools (mandatory)}
+\guide{TODO: list every AI model or tool used, with its exact name and version,
+and what it was used for.}
+
+\end{document}
