@@ -24,3 +24,6 @@ __pycache__/
 # Derived
 cache/
 submissions/*.npy
+
+# Folder to drag into Google Drive (data + small inputs for Colab)
+colab_upload/
