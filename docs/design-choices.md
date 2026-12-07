@@ -1,81 +1,96 @@
-# Design choices so far
+# Design choices and findings register
 
-Last updated 30 Nov 2026. Competition facts are in [competition.md](competition.md). Every run of notebook 03 is logged in `runs/experiments.csv`.
+Last updated 6 Dec 2026. Competition facts: [competition.md](competition.md). Run logs: `runs/experiments.csv` (this PC),
+`runs/experiments_colab.csv` (Colab). Evidence notebooks: `05_duplicates`, `06_data_audit_visual`.
 
-## Scores
+Noise to keep in mind:
+- One fold has ~600 validation images, so val F1 moves by about +-0.016 by chance; all 5 folds (~3,000 images) about +-0.007.
+- The public score moves by about +-0.01 between seeds.
+- Smaller differences than that are not evidence.
 
-| Run | Notebook | Train / val | Val F1 | Kaggle public | Val - Kaggle |
-|---|---|---|---|---|---|
-| best_28_11 (Kaggle GPU) | teammate | 3554 / 433 | 0.8725 | 0.7440 | +0.129 |
-| 01 random split | 01_baseline | 3543 / 444 | 0.8374 | 0.7538 | +0.084 |
-| 01 test-like split (val_advA) | 01_baseline | 3389 / 598 | 0.8334 | 0.7375 | +0.096 |
-| 03 grainy dropped, fold 0 | 03_clean_pipeline | 2436 / 610 | 0.8065 | 0.7937 | +0.013 |
-| **03 grainy kept, fold 0** | 03_clean_pipeline | 3389 / 598 | 0.8235 | **0.8015** | +0.022 |
-| 03 kept, ImageNet V1 weights | 03_clean_pipeline | 3389 / 598 | 0.8243 | 0.7981 | +0.026 |
-| 03 kept, V1, backbone LR 3e-4 | 03_clean_pipeline | 3389 / 598 | 0.8395 | 0.7882 | +0.051 |
+## 1. Score register (Kaggle public)
 
-Ablations from the `keep` run, one change each:
-- Grainy dropped: Kaggle -0.008 (noise). The grain shortcut is real but not the cause of the jump.
-- ImageNet V1 instead of V2 weights: Kaggle -0.003 (noise).
-- Backbone learning rate 3e-4 instead of 1e-4 (vs the V1 run): validation +0.015, Kaggle -0.010, gap doubled to 0.051. Matches the hypothesis that aggressive fine-tuning overwrites general ImageNet features: better on images like the training set, worse under the shift. Each change alone is about one noise unit, so suggestive, not proven.
+| Date | Run | Val F1 | Kaggle | What changed |
+|---|---|---|---|---|
+| 28-30 Nov | pipeline 01 (teammate design) | 0.83-0.87 | 0.74-0.75 | baseline, val-Kaggle gap 0.08-0.13 |
+| 30 Nov | 03 ResNet-50, grainy dropped, fold 0 | 0.8065 | 0.7937 | new pipeline (below) |
+| 30 Nov | 03 ResNet-50, grainy kept, fold 0 | 0.8235 | 0.8015 | |
+| 30 Nov | ... backbone LR 3e-4 | 0.8395 | 0.7882 | val up, Kaggle down: LR stays 1e-4 |
+| 1 Dec | 03 ResNet-50, `repair`, 5 folds | 0.8291 | 0.8047 | 5-fold ensemble |
+| 1 Dec | 03 ConvNeXt-Tiny, `repair`, 5 folds | 0.8383 | 0.8281 | stronger backbone |
+| 5 Dec | ConvNeXt-T fold 0: `drop` / `mult_repair` / `mult`+clip | 0.841 / 0.850 / 0.838 | 0.8139 / 0.8163 / 0.8136 | all within noise |
+| 6 Dec | ConvNeXt-S IN-22k 256, `mult_repair`, 5 folds | 0.8521 | 0.8451 | bigger, better-pretrained backbone (Colab) |
+| 6 Dec | ConvNeXt-S IN-22k 256, `drop`, class reweighting ON, 5 folds | 0.8408 | 0.8385 | (Colab) |
+| 6 Dec | ConvNeXt-S IN-22k 256, `drop`, reweighting OFF, 5 folds, batch 32 | 0.8519 | 0.8445 | reweighting removed (local) |
+| 6 Dec | **average of the two runs above without reweighting** (`drop` + `mult_repair`) | - | **0.8479** | ensemble, team best |
+| 6 Dec | teammate E20 / E21 / E18 / E16 (EffNetV2-S) / E17 (Swin-S) | - | 0.8461 / 0.8317 / 0.8303 / 0.8294 / 0.8003 | |
 
-Test images by simple statistics (brightness below the 1st percentile of clean train, or channel imbalance above its 99th percentile): 85% normal, 13% dark, 2% tinted. Tinted images are pushed into classes 1 and 2 (24% and 28% of their predictions vs 12% and 15% on normal ones), but at 2% of test that costs at most ~0.01. The skew in the predicted class mix is present on the normal images too, so the corruptions are not the main remaining loss.
+Public leaderboard on 30 Nov: 1st 0.881, 20th 0.868, median 0.844.
 
-Public leaderboard on 30 Nov: 1st 0.881, 20th 0.868, median 0.844, 100th 0.826.
-The same pipeline with a different seed or split moves the public score by about +-0.01, so smaller differences between single submissions are noise.
+## 2. Findings register
 
-## The grain shortcut (main finding so far)
+Status: **confirmed** = measured and checked by eye; **overturned** = we believed it, the data says otherwise.
 
-| | Classes 2, 3, 5, 6 | Classes 0, 4, 7, 8, 9 | Test |
-|---|---|---|---|
-| Grainy images | 34-44% | 0% | 1% |
-| Background brightness (border median) | grainy ones ~73 | ~33 | ~33 |
+### Training data
 
-Grain + grey background appears only in four classes, so the network learns "grainy = 2/3/5/6". On the clean test set this pushes predictions away from those classes. Every pipeline-01 submission under-predicted 2/3/5/6 and over-predicted 0/1/7/8 (class 7: 20% of test predictions vs 11% of train). Adding noise to every class (pipeline 01) did not remove the shortcut: the grey background was still there.
+| # | Finding | Status | Evidence | Decision |
+|---|---|---|---|---|
+| D1 | 996 train images with a bright sky (>= 55) and grain are x2.13 brightened, noise-added, pixel-aligned **copies** of clean train images | confirmed | 996/996 have a twin with rank correlation >= 0.9 (nb06 §2) | - |
+| D2 | **Every** copy carries the other label of its pair: 2<->3, 5<->6 | confirmed | 996/996 differ; the earlier "71%" (nb05) compared copies with sibling copies | drop the copies |
+| D3 | The clean label is the right one | confirmed | roundness predicts the clean label (AUC 0.87) and is reversed for the copy label (0.13), with no model involved; a held-out model agrees with the clean label 91% vs the copy label 1% (nb05 §4) | - |
+| D4 | Repairing copies (divide by the gain) recovers nothing | confirmed | the repaired copy is the source again plus noise; clipped cores come back as flat grey discs | no `repair` for training labels |
+| D5 | 332 alien-sticker images have **random** labels | confirmed | labels uniform (p = 0.60), agree with the galaxy under the alien 9% of the time (nb06 §3) | drop, no inpainting |
+| D6 | Class 4 is hit hardest: 27 of its 83 labels are stickers | confirmed | nb06 §3 | only 56 real class-4 images |
+| D7 | 3 pairs of clean images are the same picture with different labels: 00284/01821 (7/9), 00944/02152 (2/6), 00713/00854 (2/0) | confirmed | full-resolution check, field stars line up (nb06 §4) | drop all 6 |
+| D8 | 1 blank frame with a label: train_03848 (label 8) | confirmed | nb06 §4 | drop |
+| D9 | The clean images are the real class balance; the "full archive" balance was inflated by the copies | confirmed | nb06 §5 | no class reweighting |
+| D10 | Trusted training set: **2,993 images**, `cache/trusted_train.csv` | confirmed | nb06 §8; differs from the independent audit only by D7/twin decisions | nb03 still uses its own flag rules (2,985 images); switch planned |
 
-## Data
+### Test data
 
-- Stickers: 341 train images (7%, a third of class 4) have a cartoon alien over the galaxy. Dropped. Detector: share of beige pixels >= 0.085. Its 28 hits in test are bright galaxies, so test has no stickers.
-- Grainy images: 1,221 non-sticker train images with noise score > 10 (train noise is bimodal: clean <= 9.7, grainy >= 10.9). Dropped in notebook 03.
-- Test only: colour tints (magenta, cyan, green), 1,126 images darker than any train image, ~24 with block or stripe artifacts. Handled only through augmentation (tint, darkening).
-- No exact duplicates.
+| # | Finding | Status | Evidence | Decision |
+|---|---|---|---|---|
+| T1 | About **24% of test has its R/G/B channels permuted** (GRB, BGR, ...) | confirmed | core-colour plot: clean train is one line, test adds two arms; swapping channels of train images reproduces them exactly (nb06 §6a) | channel-permutation augmentation (to test) |
+| T2 | Our models misread swapped images: class 6 predicted on ~4% of them vs ~9-10% of normal test | confirmed | 3 different models (nb06 §6e) | same |
+| T3 | 23% of test is blurred, 26% has a sky level outside the train range | confirmed | nb06 §6b | Gaussian blur augmentation (to test) |
+| T4 | Rare artifacts: ~23 streaks, 11 frame catastrophes, 7 missing-channel cores, 2 blank frames | confirmed | nb06 §6d | ignore (< 0.5% of test) |
+| T5 | Test contains no stickers | confirmed | every test image flagged by any detector is a galaxy (nb06 §3) | - |
+| T6 | Test contains free rotations, not only flips/90 degree turns | confirmed | 3 of 21 confirmed test duplicates are turned by 19, 63 and 127 degrees (nb06 §7) | keep free-rotation augmentation; D4 TTA stays valid |
+| T7 | Train<->test and test<->test duplicates exist (8 and 11 confirmed pairs) | confirmed | nb06 §4 | sanity check only |
 
-Noise score = std of (grayscale image - Gaussian-blurred copy).
+### Beliefs that were overturned
 
-## Current pipeline: notebook 03
+| Belief | When | What the data showed |
+|---|---|---|
+| "Grain shortcut": the model learns grainy = 2/3/5/6 | 30 Nov - 5 Dec | The grainy images are label-flipped duplicates; the problem was wrong labels, not a shortcut |
+| Restore the class balance after dropping grainy images (`RESTORE_PRIOR`) | 30 Nov - 6 Dec | It restored the copy-inflated balance; removing it: Kaggle 0.8385 -> 0.8445 |
+| `mult_repair` beats `drop` | 5-6 Dec | Under `mult_repair` the reweighting came out x1.0, so the comparison was confounded; without reweighting they score the same (0.8451 vs 0.8445) |
+| Test is ~85% normal, 13% dark, 2% tinted | 30 Nov | 24% channel-permuted, 23% blurred, 26% sky shift (T1, T3) |
+| Test has 28 stickers (beige rule) | 30 Nov | 0; the beige rule fires on bright galaxies |
+| Test has only flips and 90 degree turns (independent audit) | 6 Dec | The audit's search could only find such copies; a rotation-blind search found free rotations (T6) |
+| A same-label "twin" pair 01706/01969 (independent audit) | 6 Dec | Two different galaxies; field stars do not match |
 
-| Choice | Notebook 03 | Pipeline 01 (before) | Why the change |
-|---|---|---|---|
-| Grainy images | dropped | kept, noise added to all classes | Removes the shortcut at the source |
-| Class weights | restore the original class shares (classes 2/3/5/6 up to x1.36) | sqrt(1/frequency), rare classes up to x2.2 | Weighted F1 barely counts rare classes; dropping grainy images would otherwise shrink 2/3/5/6 |
-| Image size | 224 | 255 | Size the ImageNet weights were trained at |
-| Weights | ResNet-50, torchvision DEFAULT (V2) | ResNet-50 V1 | Better ImageNet weights |
-| Learning rate | backbone 1e-4, head 1e-3, 1 warm-up epoch, cosine | 3e-4 everywhere, OneCycle | Pretrained layers need small steps, the new head large ones |
-| Epochs / snapshot | 20, keep the last | 30, keep the best on validation | Best-of-30 on the same set inflates the validation score |
-| Weight decay | 0.05 | 0.01 | AdamW default range |
-| Geometry augmentation | flip, 90 degree turns, free rotation on 50%, zoom +-10% | flips, +-30 degrees on 50% | A galaxy has no "up" |
-| Colour augmentation | brightness/contrast +-20%, per-channel tint on 50%, darkening on 20%, blur on 20%, no noise | +-30% brightness/contrast/saturation, noise on 60%, blur on 30% | Imitate the test-only tints and darkening; test is clean, so no noise |
-| Validation | 5-fold stratified, ~610 clean images per fold, grainy never validated | 1/7 random split, ~440 images | Validation should look like test; same folds every run |
-| Test-time augmentation | 8 views (4 turns x 2 flips) | 3 views | Same reason as the geometry augmentation |
+## 3. Current pipeline (notebook 03)
 
-Result: Kaggle 0.7937 vs 0.74-0.75 (+0.04 to +0.05, well above the +-0.01 noise), and validation now within 0.013 of Kaggle instead of 0.08-0.13.
+The full table with reasons is the "Design choices" cell of notebook 03. In short:
 
-**Ablation result: dropping the grainy images is not what made the jump.** With `GRAINY='keep'` and everything else the same, Kaggle is 0.8015 (vs 0.7937 dropped; the difference is within noise). The shortcut is real (class 6 is still under-predicted, x0.66 kept vs x0.82 dropped), but the 1,221 extra training images are worth about as much as the shortcut costs. The +0.05 over pipeline 01 comes from the other changes in the table above. Next: undo them one at a time (reverse ablation).
+| Choice | Now |
+|---|---|
+| Training data | clean images only: stickers and grainy copies dropped |
+| Loss | plain cross-entropy, label smoothing 0.1, no class weights |
+| Backbone | ConvNeXt-Small, ImageNet-22k (timm `convnext_small.fb_in22k_ft_in1k`), 256 px |
+| Optimiser | AdamW, backbone LR 1e-4, head LR 1e-3, weight decay 0.05, 1 warm-up epoch + cosine, 20 epochs, last epoch kept |
+| Augmentation | flips, 90 degree turns, free rotation (50%), zoom, brightness/contrast, per-channel gain, darkening, 3x3 blur |
+| Validation | 5-fold stratified, clean images only |
+| Prediction | 8-view TTA, average of the 5 fold models; across runs, average probabilities |
 
-Remaining issues seen in run 1:
-- Predicted test mix is closer to the train shares but not equal (class 3 x0.75, class 1 x1.46, class 8 x1.40).
-- Weak classes: 0 (recall 0.35), 7 (recall 0.60), 6 (precision 0.61). Mostly the 6/7 spiral confusion.
-- Validation F1 is flat from epoch 11 and train loss is still 0.72 (label-smoothing floor ~0.5): no overfitting.
+## 4. Next
 
-## Next
+- [ ] Socratic session on the test shift (T1-T3): what it does to the model, and the options to fix it
+- [ ] Validation metric on channel-permuted val images, so a fix can be measured before Kaggle
+- [ ] Channel-permutation augmentation, then Gaussian blur sigma 1-3, one change per run
+- [ ] Switch nb03's training pool to `cache/trusted_train.csv` (changes the folds: compare on Kaggle, not on val)
+- [ ] Ensemble with teammates' best models (ask for their test probabilities, 14736 x 10)
+- [ ] Pseudo-labelling on test (after the lesson)
 
-- [x] `GRAINY='keep'`, everything else the same: how much of the gain is the shortcut (none measurable)
-- [x] Weights V1 vs V2 (no difference) and backbone LR 3e-4 (val up, Kaggle down)
-- [ ] Backbone LR 3e-5: opposite direction of the LR test; if the hypothesis holds, the gap shrinks
-- [ ] `MODEL='convnext_tiny'`: stronger backbone, the model is not overfitting
-- [ ] `FOLDS = list(range(5))`: 5-model ensemble, all clean data used
-- [ ] Look at the confident-mistakes grid: label noise or real confusion?
-- [ ] `GRAINY='repair'`: get the 1,221 grainy images back (partial denoising, check visually)
-- [ ] Ask in Discussion whether unlabelled test images may be used (pseudo-labelling)
-
-One change per run. Log the change, what you expect, val F1 and Kaggle score. Run notebooks top to bottom before sharing. Repo stays private until after 8 Dec.
+One change per run. Write the prediction before the run. Log val F1 and the Kaggle score.

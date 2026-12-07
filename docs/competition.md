@@ -24,12 +24,13 @@ The story is the "SPAGHETTI-1" telescope, whose images show "unexplained visual 
 
 Our reading (interpretation, not stated by the organisers):
 
-| Phrase in the story | What we found in the data |
+| Phrase in the story | What we found in the data (evidence: notebook 06, register in design-choices.md) |
 |---|---|
-| Area 51 files | Alien cartoon stickers on ~7% of train images |
-| Bizarre color distortions | Magenta / cyan / green tints in some test images |
-| Visual artifacts | Block and stripe artifacts in ~24 test images |
-| Suspiciously systematic disturbances | Grain + raised grey background in ~1,270 train images, concentrated in classes 2, 3, 5, 6 |
+| Area 51 files | Alien cartoon stickers on 332 train images (7.7%), with random labels; none in test |
+| "not every entry in the archive can be trusted" | 996 train images are brightened copies of other train images with the flipped label (2<->3, 5<->6) |
+| Bizarre color distortions | ~24% of test images have their R/G/B channels permuted |
+| Visual artifacts | ~23% of test blurred, ~26% with a different sky level, a few dozen streaks and broken frames |
+| Suspiciously systematic disturbances | The copies above: same gain (x2.1), same noise, same label swap every time |
 
 The corruptions are deliberate and part of the task, not a side issue.
 
@@ -137,6 +138,25 @@ One hint per day, in riddle form. Plain reading:
 | 29/11 | Image size | "Shrink me, I run; stretch me, I stare. Which of my details was ever there?" | Small images are fast to experiment with. Upscaling adds no real detail. Remember the resolution the pretrained network was trained at. Try sizes and measure. |
 | 30/11 | Fine-tuning | "Wake the whole house, or wake it in turn; not every room needs the same fire to burn." | Fine-tune the whole network if memory allows, but with a lower learning rate for the pretrained layers and a higher one for the new head. |
 | 01/12 | Regularisation | "Why chain the beast that never ran wild? You've only tied up a sleeping child." | Don't regularise a model that isn't overfitting. Check first whether it overfits. |
+| 01/12 | Automated augmentation | "I roll the dice on every face; the storm I choose, you can't replace." | Look at the test images: they are rotated, brighter or darker, colour-tinted. Use augmentation of random strength (RandAugment/TrivialAugment style), not one fixed small range. Too strong destroys the galaxy; tune the strength on validation. |
+| 02/12 | Noisy labels | "I doubt a little, and so I stand; my certain brother sank in the sand." | Networks learn the true pattern first and memorise wrong labels later, so don't train too long. Never train toward 100% certainty (label smoothing). Where two models disagree on a training image, look at it: the label may be wrong. |
+| 03/12 | Random seeds | "One throw of the dice, and a crown on my head. Throw me again, and I'm a beggar instead." | One good run can be luck. Run the same config with several seeds to measure the noise before claiming that a change helped. |
+| 04/12 | The report | "Three white rooms, and not one more: show me who died on the way to the door." | 3 pages. Tell the story step by step, one change at a time, including the experiments that failed. Start writing early. |
+| 05/12 | Test-time augmentation | "Ask me once, I answer fast. Ask me in mirrors, and trust me at last." | Predict on flipped and rotated copies and average them. Use only transforms that don't change the class. Choose the number of views on validation, not on the leaderboard. |
+| 06/12 | Ensembles | "Alone I stumble, together we see, as long as you are not like me." | Averaging several models helps only if they make different mistakes. Diverse models (other architecture or preprocessing) beat copies of the same one. |
+
+### What the logbook means for us (status 06/12 evening)
+
+| Hint | What it asks | Status |
+|---|---|---|
+| Look at your data (26/11) | Inspect the images | **Done** (notebook 06): label-flipped copies, random-label stickers, channel-permuted test |
+| Noisy labels (02/12) | Wrong labels exist | **Found and removed**: 996 flipped copies + 332 stickers + 3 conflicting pairs + 1 blank |
+| Ensembles (06/12) | Average models that disagree | **Done**: `drop` + `mult_repair` ConvNeXt-S averaged = 0.8479 (team best); teammates' models next |
+| Augmentation (01/12) | Look at test: rotated, brighter/darker, colour-tinted | **Key open lever**: the "tint" is mostly channel permutation, which our augmentation does not cover |
+| Seeds (03/12) | Measure how much one config varies | To do: `TRAIN_SEED` 43/44 on one fold |
+| TTA (05/12) | Pick the number of views on validation | 8 views in place; 1 vs 3 vs 8 not yet measured |
+| Image size (29/11) | Try sizes, measure | 256 used; 256 vs 224 not separated from the backbone change |
+| Report (04/12) | Story with the failures | Failures exist: grain-shortcut theory, class reweighting, additive repair, BG-norm + clip, LR 3e-4 |
 
 ## Not stated: open questions
 
