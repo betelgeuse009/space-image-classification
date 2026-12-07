@@ -1,0 +1,10 @@
+=== 03_swap05_seed43 start 01:45
+[NbConvertApp] Converting notebook 03_swap05_seed43.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 7559802 bytes to 03_swap05_seed43.ipynb
+=== 03_swap05_seed43 end 02:38
+=== 03_swap03 start 02:38
+[NbConvertApp] Converting notebook 03_swap03.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 7539336 bytes to 03_swap03.ipynb
+=== 03_swap03 end 03:32
