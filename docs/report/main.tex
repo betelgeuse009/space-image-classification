@@ -2,51 +2,48 @@
 \usepackage{an2dl}
 
 % Team data: 4 members.
-\teamname{Team Name}
-\member{Name1 Surname1}{Student ID 1}{kaggle1}
-\member{Name2 Surname2}{Student ID 2}{kaggle2}
+\teamname{RAM Altman}
+\member{Alessandro Nicolov}{308100}{alessandronicolov}
+\member{Erdeniz Esmeli}{TODO ID}{TODO kaggle}
 \member{Name3 Surname3}{Student ID 3}{kaggle3}
-\member{Name4 Surname4}{Student ID 4}{kaggle4}
+\member{Enis Kaan Keskin}{317715}{kaggle4}
+\member{Eleonora Virgilio}{213095}{}
+% \member{Name5 Surname5}{Student ID 5}{kaggle5}
 
 \begin{document}
 
 \maketitle
+\showrules % Read and understand the rules, then remove this command
+           % to use the full three-page allowance.
 
 % =========================================================
 \section{Dataset Description}
 \label{sec:dataset}
 % =========================================================
-The task is to classify $256\times256$ RGB telescope images into 10 galaxy
-morphology classes, scored with weighted F1. There are 4,328 labelled training
-images and 14,736 unlabelled test images. The classes are imbalanced, from 83
-images (class 4) to 744 (class 2). The organisers warn that training and test
-images differ and that some training labels are wrong.
+The dataset is a collection of 256x256 pixel images of galaxies with different stars (up to 10 different class) and some of them contain aliens sticker inside (about 7\% of the training dataset). By a simple analysis of the training dataset we notices a high imbalances of the classes, the smallest one is class 4 with 83, compare to huge one like class 2 with 744
+There are 4,328 training and 14,736 test images, scored with weighted F1. The
+labels are noisy: 996 training images are brightened, grainy copies of other
+training images with the opposite label (2$\leftrightarrow$3,
+5$\leftrightarrow$6), and the 332 sticker images have random labels. Test has
+neither, but 24\% of test images have their colour channels swapped, 23\% are
+blurred and 26\% have a sky brightness outside the training range.
 
 % =========================================================
 \section{Pre-processing}
 \label{sec:preprocessing}
 % =========================================================
-\textbf{Stickers.} 341 training images (7\%, a third of class 4) show a cartoon
-alien over the galaxy. We detect them by their share of pale beige pixels
-($\geq 0.085$) and remove them. The 28 test images above the threshold are
-bright galaxies, so test contains no stickers.
-
-\textbf{Grainy images.} We measure grain as the standard deviation of an image
-minus its blurred copy. The training distribution is bimodal, so we threshold
-at 10. Grainy images also have a raised grey background (median border
-brightness 73 vs.\ 33). They make up 34--44\% of classes 2, 3, 5 and 6, none of
-classes 0, 4, 7, 8 and 9, and 1\% of test. This is a shortcut the network can
-learn; E03--E04 measure its effect.
-
-All images are resized to $224\times224$ and normalised with ImageNet
-statistics.
+The preprocessing of the dataset involved inspecting the images to remove alien stickers, check for duplicates and mislabeled files, and evaluate whether graininess affected star recognition.
+We remove the 332 sticker images, the 996 relabelled copies, three pairs of
+identical images with different labels and one blank image, which leaves 2,985
+training images. Images are resized to $256\times256$ (224 for E01--E03) and
+normalised with ImageNet statistics.
 
 % =========================================================
 \section{Experiments Log}
 \label{sec:log}
 % =========================================================
-\guide{TODO: final submission, once chosen.} From E03 on, all experiments share
-the settings below and change one setting at a time.
+\guide{TODO: name the final submission once chosen.} From E02 on, every run
+uses the settings below and changes one thing at a time.
 
 \begin{center}
 \small
@@ -54,11 +51,11 @@ the settings below and change one setting at a time.
     \toprule
     \textbf{Item} & \textbf{Setting} \\
     \midrule
-    Data split        & 5-fold stratified; grainy images only ever in training. Fold 0 unless stated \\
-    Metric            & weighted F1, last epoch, 8-view test-time augmentation (4 rotations $\times$ 2 flips) \\
-    Repetitions       & single runs; five runs of the E01 pipeline with different seeds and splits spread over 0.016 on the public leaderboard \\
-    Training defaults & ResNet-50~\cite{he2016deep}, ImageNet weights, whole network trained; AdamW, learning rate $10^{-4}$ backbone / $10^{-3}$ head, 1 warm-up epoch, cosine decay, 20 epochs, weight decay 0.05, label smoothing 0.1; flips, rotations, $\pm$10\% zoom, brightness, contrast, per-channel tint, darkening, blur \\
-    Compute           & one RTX 3070 laptop GPU, about 4 minutes per fold \\
+    Data split        & 5-fold stratified cross-validation; single-fold runs use fold 0 ($\approx$600 validation images) \\
+    Metric            & weighted F1 on the validation fold(s), last epoch, 8-view test-time augmentation (4 rotations $\times$ 2 flips) \\
+    Repetitions       & single runs. Chance variation: about $\pm$0.016 on one fold, $\pm$0.01 on the public score between seeds \\
+    Training defaults & ImageNet-pretrained backbone, whole network trained; AdamW, learning rate $10^{-4}$ backbone / $10^{-3}$ head, 1 warm-up epoch, cosine decay, 20 epochs, weight decay 0.05, label smoothing 0.1; flips, rotations, zoom, brightness, contrast, per-channel gain, darkening, blur \\
+    Compute           & one RTX 3070 laptop GPU or a Colab GPU; 4--15 minutes per fold \\
     \bottomrule
 \end{tabularx}
 \end{center}
@@ -67,80 +64,97 @@ the settings below and change one setting at a time.
 \subsection{E01: Baseline}
 \label{exp:e01}
 % ---------------------------------------------------------
-ResNet-50 at $255\times255$, one learning rate of $3\cdot10^{-4}$ for all
-layers (OneCycle, 30 epochs), class weights $\sqrt{1/n_c}$, Gaussian noise on
-60\% of training images, and the epoch with the best validation F1 kept. The
-validation set is a random seventh of the data. Validation exceeds the public
-score by 0.08--0.13, and two runs of the same code were ranked in opposite order
-by validation and by the leaderboard.
-
 \begin{results}
-    E01, local                    & 0.837 $\pm$ -- & 0.754 \\
-    E01, same code on Kaggle GPU  & 0.873 $\pm$ -- & 0.744 \\
+    Resnet50 & -- $\pm$ -- & 0.7388\\
+    Resnet50+data cleaning & -- $\pm$ -- & 0.7410 \\
 \end{results}
+We initially built a baseline model architecture using ResNet50 without data preprocessing to get an overview of the general state of the dataset. Next, we proceeded to optimize the model with preprocess of the data by removing anomalous (alien sticker) and mislabeled images during training preparation.
+We noticed that with the code from our first submission, increasing the number of epochs and the batch size worsened the results. This helped us understand that the problem was the few images of class four and a concentration in the 0-6-7 class We also noticed slight overfitting. After implementing preprocessing and K-fold cross-validation, we achieved a better score. We also change into a stronger model.
+Issues still remained with grainy images, which were excluded from the training set. To determine whether the problem stemmed from the model architecture or the hyperparameter values, we changed the batch size, random seed, and number of epochs, without achieving any significant improvement. The main issue remained misclassification between classes 0, 6, and 7. Finally, we tried building a better model by implementing filters.
+We decided to try to use two configurations trained in one notebook, blended internally, trying different pre weight or the drrop of the grrainity
+
+In this pipeline, validation F1 exceeded the public score by 0.08--0.13, so
+validation could not be used to choose between settings.
 
 % ---------------------------------------------------------
-\subsection{E02: Test-like validation}
+\subsection{E02: Rebuilt pipeline}
 \label{exp:e02}
 % ---------------------------------------------------------
-To make validation resemble test, we trained a gradient-boosted classifier to
-tell training images from test images using 7 image statistics (AUC 0.884).
-We then used the 15\% of each class it found most test-like as validation.
-A classifier trained to separate this validation set from test scored AUC 0.696,
-against 0.812 for the random split. The gap to the leaderboard did not shrink,
-so choosing test-like validation images did not fix validation.
+We rebuilt the training code around the settings above. The main changes from
+E01: the backbone learns 10 times slower than the head, we keep the last epoch
+instead of the best one, and we average 8 rotated and flipped views at test time.
+The public score rose by 0.05 and validation came within 0.013 of it. Keeping
+or dropping the grainy images made no clear difference. A faster backbone
+($3\cdot10^{-4}$) raised validation but lowered the public score, a known effect
+of fine-tuning too aggressively~\cite{kumar2022finetuning}, so we kept $10^{-4}$.
 
 \begin{results}
-    E01 split, test-like validation & 0.833 $\pm$ -- & 0.738 \\
+    Resnet50+no grainy images+resizing & 0.807 $\pm$ -- & 0.7937 \\
+    ResNet-50, grainy images kept       & 0.824 $\pm$ -- & 0.8015 \\
+    \quad + backbone LR $3\cdot10^{-4}$ & 0.840 $\pm$ -- & 0.7882 \\
 \end{results}
 
 % ---------------------------------------------------------
-\subsection{E03: Rebuilt pipeline}
+\subsection{E03: Stronger backbone and 5-fold ensemble}
 \label{exp:e03}
 % ---------------------------------------------------------
-We rebuilt the pipeline with the shared settings above. Compared with E01:
-grainy images are removed, class weights restore the original class shares
-instead of boosting rare classes (weighted F1 barely counts them), input size is
-224, the backbone learning rate is lower than the head's, the last epoch is
-kept, noise augmentation is replaced by tint and darkening, and test-time
-augmentation uses 8 views. The public score improves by 0.04 and validation is
-now within 0.013 of the leaderboard.
+Averaging the five fold models adds about 0.01 to the public score over a single
+fold model. Replacing ResNet-50~\cite{he2016deep} with
+ConvNeXt-Tiny~\cite{liu2022convnet} adds another 0.023. The last three rows are
+parallel runs from the original pipeline.
 
 \begin{results}
-    E03, grainy images removed & 0.807 $\pm$ -- & 0.794 \\
+    ResNet-50, 5 folds      & 0.829 $\pm$ 0.006 & 0.8047 \\
+    ConvNeXt-Tiny, 5 folds  & 0.838 $\pm$ 0.007 & 0.8281 \\
+    ConvNeXt-Tiny & 0.8538 $\pm$ 0.000 & 0.8189 \\
+    ConvNeXt-Tiny+changing of batch & 0.83370 $\pm$ 0.0076 & 0.8294 \\
+    ConvNeXt-Small, 5-fold grouped+stratified CV, 8-view TTA. & 0. $\pm$ 0.0& 0.8360 \\
 \end{results}
 
 % ---------------------------------------------------------
-\subsection{E04: Ablations}
+\subsection{E04: Removing wrong labels}
 \label{exp:e04}
 % ---------------------------------------------------------
-E03 changed many settings at once, so we undo them one at a time. Keeping the
-grainy images scores slightly higher: the shortcut is real (class 6 is
-predicted 34\% less often than its training share), but the 1,221 extra images
-compensate. ImageNet V1 instead of V2 weights makes no measurable difference.
-Raising the backbone learning rate to $3\cdot10^{-4}$ (with V1 weights) raises
-validation but lowers the public score, and the gap doubles. This matches
-reports that aggressive fine-tuning distorts pretrained features and hurts most
-under distribution shift~\cite{kumar2022finetuning}.
+A pixel-level duplicate search showed that each grainy image is a brightened,
+noise-added copy of a clean training image with the opposite label. The clean
+label is the right one: galaxy roundness predicts the clean labels (AUC 0.87)
+but not the copy labels (0.13), and a model trained only on clean images agrees
+with the clean label 91\% of the time and with the copy label 1\%. Our class
+weights had restored the class shares including the copies, which pushed
+predictions toward classes 2, 3, 5 and 6. With ConvNeXt-Small (ImageNet-22k,
+256~px), dropping these weights raises validation by 0.011 and the public score
+by 0.006. Keeping the copies with their brightening divided out scores the same.
+
+To reduce the problem of mislabel images we decideed to include the grainy images into the training.
 
 \begin{results}
-    E03 + grainy images kept (reference)      & 0.824 $\pm$ -- & 0.802 \\
-    reference, ImageNet V1 weights            & 0.824 $\pm$ -- & 0.798 \\
-    V1 + backbone LR $3\cdot10^{-4}$          & 0.840 $\pm$ -- & 0.788 \\
+    ConvNeXt-S, copies dropped, class weights  & 0.841 $\pm$ 0.013 & 0.8385 \\
+    ConvNeXt-S, copies dropped, no weights     & 0.852 $\pm$ 0.017 & 0.8445 \\
+    ConvNeXt-S, copies kept, brightening undone & 0.852 $\pm$ 0.017 & 0.8451 \\
+    \guide{E01 + small drop}          & 0.8424 $\pm$ 0.8323 & --    \\
 \end{results}
 
-\guide{TODO: further experiments: backbone LR $3\cdot10^{-5}$, ConvNeXt-Tiny,
-5-fold ensemble.}
+% ---------------------------------------------------------
+\subsection{E05: Ensemble}
+\label{exp:e05}
+% ---------------------------------------------------------
+Averaging the class probabilities of the last two ConvNeXt-S runs gives our best
+public score. The two runs disagree on 4\% of test images, so some of their
+errors cancel out.
 
-\textbf{Summary.} Most of the gain from E01 to E03 came from how the network is
-trained, not from cleaning the data: removing grainy images and changing the
-pretrained weights moved the public score by less than the 0.016 seed spread.
-After E03, validation and leaderboard agree to within 0.01--0.05. Simple image
-statistics flag 13\% of test images as dark and 2\% as tinted. Tinted images
-are pushed towards classes 1 and 2, but the skew in predicted classes also
-appears on normal images, so corruptions explain only a small part of the
-remaining error. Limitations: single runs, so differences below about 0.015
-are not conclusive.
+\begin{results}
+    Average of the two ConvNeXt-S runs & -- $\pm$ -- & 0.8479 \\
+\end{results}
+
+\textbf{Summary.} Four changes helped: a slower backbone learning rate, a stronger
+pretrained backbone, averaging several models, and removing the wrong labels
+together with the class weights they caused. With 5-fold validation (E03 on),
+validation and the public score agree within about 0.01, so we could trust
+validation. All runs are
+single runs, so differences below about 0.01 are not conclusive. The test shift
+is not yet handled: on the 24\% of test images with swapped channels, all our
+models predict class 6 half as often as on normal images. Channel-swap and blur
+augmentation are the next steps.
 
 \mainbodyend % Marks the end of the page-limited main body. Do not remove.
 
@@ -155,10 +169,17 @@ are not conclusive.
 \appendix
 
 \section{Team Contributions (mandatory)}
-\guide{TODO: one line per member, listing experiments and other activities.}
+\textbf{Erdeniz Esmeli}: rebuilt training pipeline, data audit (duplicates, wrong labels, test shift), E02--E05.\\
+\textbf{Eleonora Virgilio}: Test batch size (16/32/64), epochs (10/15/20/30) and seed (3 values), report writing.\\
+\guide{TODO: one line for each other member.}
 
 \section{Use of AI and External Tools (mandatory)}
-\guide{TODO: list every AI model or tool used, with its exact name and version,
-and what it was used for.}
+We use Claude Sonnet 5.5 to debug the initial part of the code when it was passed from different part of the group since we found out that some device got some from using kaggle or google collab. We also used the model to help use brain storming, collecting our idea and shared with the group. Since these group has never seen eachother before it was useful to help us communicate and define better our idea in English.
 
+We used Claude Opus 5.5 (in Claude Code) to write the training and data-audit
+code (E02--E05) and to edit the wording of this report, and Gemini
+(\guide{TODO: exact version}, Antigravity CLI) to discuss design choices.
+
+\section{Additional Material (optional)}
+We use learning curves, confusion matrices, per-class results to see how the model was procesiding and where the mistake could be concentrated.
 \end{document}
