@@ -1,0 +1,25 @@
+=== teacher start 16:28
+test images (14736, 3, 256, 256)
+fold 0 swap05 done
+fold 0 swap05_s43 done
+fold 0 swap03 done
+fold 1 swap05 done
+fold 1 swap05_s43 done
+fold 1 swap03 done
+fold 2 swap05 done
+fold 2 swap05_s43 done
+fold 2 swap03 done
+fold 3 swap05 done
+fold 3 swap05_s43 done
+fold 3 swap03 done
+fold 4 swap05 done
+fold 4 swap05_s43 done
+fold 4 swap03 done
+saved cache/teacher_swap3_fold_probs.npy | per-fold teacher agrees with the 5-fold teacher on [0.961, 0.961, 0.962, 0.962, 0.961]
+teacher class mix % (fold 0): [3.9, 10.4, 15.3, 11.6, 2.1, 11.7, 10.5, 15.6, 8.2, 10.6]
+=== teacher end 17:24
+=== student start 17:24
+[NbConvertApp] Converting notebook 03_pseudo.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 7518503 bytes to 03_pseudo.ipynb
+=== student end 18:46
