@@ -1,0 +1,18 @@
+=== swap_val 384 start 18:46
+2985 out-of-fold validation images, 5 fold models, 8-view TTA
+true class counts: [183, 309, 445, 343, 56, 342, 305, 445, 241, 316]
+                            F1   rec0   rec1   rec2   rec3   rec4   rec5   rec6   rec7   rec8   rec9  pred6 share
+RGB (normal)             0.861  0.404  0.913  0.955  0.950  0.857  0.904  0.820  0.778  0.925  0.953        0.103
+GRB (R<->G)              0.856  0.388  0.909  0.960  0.953  0.857  0.892  0.787  0.778  0.921  0.959        0.098
+RBG (G<->B)              0.855  0.399  0.913  0.948  0.953  0.839  0.889  0.810  0.760  0.929  0.956        0.104
+BGR (R<->B)              0.851  0.388  0.903  0.937  0.965  0.804  0.874  0.807  0.766  0.938  0.943        0.103
+GBR (cycle)              0.853  0.383  0.913  0.951  0.956  0.821  0.886  0.800  0.764  0.925  0.953        0.101
+BRG (cycle)              0.846  0.383  0.890  0.946  0.953  0.839  0.877  0.793  0.751  0.921  0.949        0.105
+test-like (33% swapped)  0.859  0.383  0.916  0.953  0.950  0.857  0.904  0.820  0.773  0.929  0.953        0.104
+perm-avg (any order)     0.855  0.377  0.906  0.948  0.953  0.857  0.886  0.810  0.780  0.929  0.949        0.103
+saved /tmp/claude-1000/s/198774025351/scratchpad/swap/swapval_384.npz
+=== base start 18:56
+[NbConvertApp] Converting notebook 03_convnext_base.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 7522398 bytes to 03_convnext_base.ipynb
+=== base end 20:30
