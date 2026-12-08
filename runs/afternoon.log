@@ -1,0 +1,10 @@
+=== backbone/03_convnext_base start 14:02
+
+[31mOutOfMemoryError[39m: CUDA out of memory. Tried to allocate 16.00 MiB. GPU 0 has a total capacity of 7.66 GiB of which 9.75 MiB is free. Including non-PyTorch memory, this process has 7.62 GiB memory in use. Of the allocated memory 7.28 GiB is allocated by PyTorch, and 164.52 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+=== backbone/03_convnext_base end 14:22
+=== res384/03_convnext_small_384 start 14:22
+[NbConvertApp] Converting notebook 03_convnext_small_384.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 7527508 bytes to 03_convnext_small_384.ipynb
+=== res384/03_convnext_small_384 end 16:28
